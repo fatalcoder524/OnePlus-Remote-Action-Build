@@ -11,6 +11,7 @@ on:
 
 jobs:
   prepare-release:
+    timeout-minutes: 10
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
@@ -44,6 +45,7 @@ jobs:
           fi
 
   generate-mirror-matrix:
+    timeout-minutes: 10
     runs-on: ubuntu-24.04
     needs: prepare-release
     outputs:
@@ -170,6 +172,7 @@ jobs:
           print(f"✅ Found {len(unique_toolchains)} unique projects to mirror.")
 
   mirror-to-release:
+    timeout-minutes: 60
     name: build (${{ matrix.type_label }}, ${{ matrix.rev }})
     needs: [prepare-release, generate-mirror-matrix]
     runs-on: ubuntu-24.04

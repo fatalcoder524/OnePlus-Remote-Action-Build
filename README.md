@@ -62,11 +62,12 @@ Builds can fail for various reasons:
 2. SusFS might not be in sync with latest KSUN or KSU.
 3. KSUN might not be in sync with latest SusFS.
 4. Issue in remote build logic during maintainance or update.
+5. ABI warnings in the build log are informational only — they are warn-only checks and never fail a build.
 
 ### 2. What should I do if builds are failing?
 1. Wait for Fix Patches to get updated if KSUN + SusFS build is failing.
-2. Wait for All Projects [SusFS, KSUN, KSU, Remote build(WildKernels OnePlus Repo)] to get update.
-3. Check if both branches are in sync with upstream action build.
+2. Wait for the upstream projects (SusFS, KSUN, KSU) to get updated. The build logic itself needs no sync wait: every run fetches the latest actions and manifests live from WildKernels main.
+3. Only two things are synced manually when WildKernels adds devices: the configs on this repo's `devices` branch and the device dropdown above. If your device/OS combo is missing from the dropdown, it has not been synced yet.
 4. Build with old working hashes. [You can ask for build hashes in WildKernels TG group]
 
 ### 3. How often is fix patches updated?

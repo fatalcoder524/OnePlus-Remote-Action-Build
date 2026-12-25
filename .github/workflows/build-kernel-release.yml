@@ -227,6 +227,7 @@ on:
 
 jobs:
   set-op-model:
+    timeout-minutes: 15
     runs-on: ubuntu-24.04
     outputs:
       matrix: ${{ steps.set-matrix.outputs.matrix }}
@@ -527,6 +528,7 @@ jobs:
     secrets: inherit
 
   prepare_ccache:
+    timeout-minutes: 15
     name: Prepare ccache binary (download once)
     runs-on: ubuntu-24.04
     steps:
@@ -564,6 +566,7 @@ jobs:
           if-no-files-found: warn
 
   build:
+    timeout-minutes: 180
     name: build (${{ matrix.model }}, ${{ matrix.soc }}, ${{ matrix.branch }}, ${{ matrix.manifest }}, ${{ matrix.android_version }}, ${{ matrix.kernel_version }}, ${{ matrix.os_version }}, ${{ matrix.ksu_type }})
     needs: [set-op-model, mirror_toolchain, prepare_ccache]
     if: |

@@ -22,11 +22,10 @@ on:
         options:
           - ALL
           # Kernel Versions
+          - android16-6.12
           - android15-6.6
           - android14-6.1
-          - android14-5.15
           - android13-5.15
-          - android13-5.10
           - android12-5.10
           # OnePlus Phones
           - OP15T
@@ -89,8 +88,8 @@ on:
           - OP-PAD-PRO
           - OP-PAD-MT6983
           - OP-PAD-LITE
-          - OP-PAD-GO-2
           - OP-PAD-GO
+          - OP-PAD-GO-2
       
       cache_pattern:
         type: choice
@@ -139,6 +138,7 @@ permissions:
 jobs:
   analyze:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     outputs:
       should_cleanup: ${{ steps.analysis.outputs.should_cleanup }}
       total_cache_size: ${{ steps.analysis.outputs.total_size }}
@@ -457,6 +457,7 @@ jobs:
 
   cleanup-caches:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     needs: analyze
     if: |
       always() &&
@@ -779,6 +780,7 @@ jobs:
 
   cleanup-runs:
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     needs: analyze
     if: |
       always() &&
@@ -941,6 +943,7 @@ jobs:
 
   final-report:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     needs: [analyze, cleanup-caches, cleanup-runs]
     if: always()
     
