@@ -1,5 +1,5 @@
 # OnePlus-Remote-Action-Build
-Build OnePlus latest kernel for your device with KSUN/WildKSU/KSU + SusFS anytime without knowing or self-patching. Just clone, edit the config as per requirement and build.
+Build OnePlus latest kernel for your device with KSUN/KSU + SusFS anytime without knowing or self-patching. Just clone, edit the config as per requirement and build.
 
 ## How to Start?
 1. Click on Fork button.
