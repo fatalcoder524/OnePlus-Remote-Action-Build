@@ -6,7 +6,7 @@ Build OnePlus latest kernel for your device with KSUN/WildKSU/KSU + SusFS anytim
 | OP15T | | |✅|
 | OP15r | | |✅|
 | OP15 | | |✅|
-| OP13 | | |✅|
+| OP13 | |✅|✅|
 | OP13-CPH | |✅| |
 | OP13-PJZ | |✅| |
 | OP13r | |✅|✅|
