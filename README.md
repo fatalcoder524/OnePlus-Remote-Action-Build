@@ -3,6 +3,7 @@ Build OnePlus latest kernel for your device with KSUN/KSU + SusFS anytime withou
 # Devices list
 | Devices | A14 | A15 | A16 | A17 |
 | :--- | :---: | :---: | :---: | :---: |
+| OP16 | | | |✅|
 | OP15T | | |✅| |
 | OP15r | | |✅| |
 | OP15 | | |✅| |
