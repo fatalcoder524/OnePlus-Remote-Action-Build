@@ -12,6 +12,8 @@ on:
         required: true
         type: choice
         options:
+          # a17
+          - OP16_a17
           # a16
           - OP15T_a16
           - OP15r_a16
@@ -237,7 +239,7 @@ jobs:
       susfs_resolved_hash:  ${{ steps.set-matrix.outputs.susfs_resolved_hash }}
     steps:
       - name: 📥 Checkout Code (to access configs/)
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: devices
           sparse-checkout: |
@@ -248,7 +250,7 @@ jobs:
         id: set-matrix
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_HTTP_TIMEOUT: 600
         run: |
           set -euo pipefail
@@ -261,18 +263,7 @@ jobs:
             exit 1
           fi
           
-          echo "[" > matrix.json
-          mapfile -t all_json_files < <(find configs/ -name "*.json" -print0 | xargs -0 -n1)
-          for i in "${!all_json_files[@]}"; do
-            file="${all_json_files[$i]}"
-            if [ -f "$file" ]; then
-              jq -r '.' "$file" >> matrix.json
-              if [ $((i+1)) -lt ${#all_json_files[@]} ]; then
-                echo "," >> matrix.json
-              fi
-            fi
-          done
-          echo "]" >> matrix.json
+          jq -s '.' configs/*/*.json > matrix.json
           
           model_part="${input%_*}"
           os_part="${input##*_}"
@@ -305,7 +296,7 @@ jobs:
             '[ $devices[0][] as $dev | $ksu_list[0][] as $ksu | ($dev + {ksu_type: $ksu.type, ksu_hash: $ksu.hash}) ]')
           rm ksu_temp.json
           
-          final_count=$(echo "$merged_matrix" | jq -s length)
+          final_count=$(echo "$merged_matrix" | jq 'length')
           
           echo "✅ Found $final_count device(s) to build"
           echo ""
@@ -387,15 +378,20 @@ jobs:
             ["android14-6.1"]="gki-android14-6.1"
             ["android15-6.6"]="gki-android15-6.6"
             ["android16-6.12"]="gki-android16-6.12"
+            ["android17-6.18"]="gki-android17-6.18"
           )
           
           user_val="${{ inputs.susfs_branch_or_commit }}"
-          default_val="${default_branches[$susfs_key]:-gki-android15-6.6}"
+          default_val="${default_branches[$susfs_key]:-}"
           susfs_ref="${user_val:-$default_val}"
           
           susfs_enabled=$(echo "$merged_matrix" | jq -r '.[0].susfs')
           
           if [ "$susfs_enabled" = "true" ]; then
+            if [ -z "$susfs_ref" ]; then
+              echo "::error::No default SUSFS branch for $susfs_key, set susfs_branch_or_commit."
+              exit 1
+            fi
             echo "🔍 Resolving SUSFS hash for: $susfs_key (ref: $susfs_ref)"
             
             # Single GraphQL query: fetch commit SHA
@@ -581,13 +577,14 @@ jobs:
       ksun_ver: ${{ steps.build-stat.outputs.ksu_version }}
       ksu_ver: ${{ steps.build-stat.outputs.ksu_version }}
     steps:
-      - name: 📥 Checkout Code (to access manifests/)
-        uses: actions/checkout@v6
+      - name: 📥 Checkout Code (to access manifests/ and gkcache.sh)
+        uses: actions/checkout@v7
         with:
           repository: WildKernels/OnePlus_KernelSU_SUSFS
           ref: main
           sparse-checkout: |
             manifests/
+            scripts/gkcache.sh
           sparse-checkout-cone-mode: false
 
       - name: 🧹 Emergency Disk Cleanup
@@ -618,7 +615,8 @@ jobs:
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             git curl ca-certificates build-essential clang lld flex bison \
             libelf-dev libssl-dev libncurses-dev zlib1g-dev liblz4-tool \
-            libxml2-utils rsync unzip dwarves file python3 ccache jq bc dos2unix kmod libdw-dev elfutils pigz
+            libxml2-utils rsync unzip dwarves file python3 ccache jq bc dos2unix kmod libdw-dev elfutils pigz \
+            aria2 zstd
           
           sudo apt-get clean
           
@@ -664,27 +662,36 @@ jobs:
               "CCACHE_DIR=$CACHE_DIR"
               "LDCACHE_DIR=$LDCACHE_DIR"
               "CCACHE_MAXSIZE=0"
-              "CCACHE_COMPILERCHECK=content"
               "CCACHE_BASEDIR=${GITHUB_WORKSPACE}"
               "CCACHE_NOHASHDIR=true"
               "CCACHE_IGNOREOPTIONS=--sysroot*"
-              "CCACHE_COMPRESSION=true"
-              "CCACHE_COMPRESSION_LEVEL=3"
+              # ECS fork env names per its manual: CCACHE_COMPRESSLEVEL / CCACHE_FILECLONE
+              "CCACHE_COMPRESS=true"
+              "CCACHE_COMPRESSLEVEL=3"
               "CCACHE_DIRECT=true"
-              "CCACHE_FILE_CLONE=true"
-              "CCACHE_INODE_CACHE=true"
+              "CCACHE_FILECLONE=true"
+              "CCACHE_INODECACHE=true"
               "CCACHE_IS_KERNEL_COMPILING=true"
               "CCACHE_UMASK=002"
-              "CCACHE_LOGFILE=${CCACHE_LOG}"
-              "CCACHE_SLOPPINESS=file_macro,time_macros,include_file_mtime,include_file_ctime,pch_defines,system_headers,locale"
+              "CCACHE_SLOPPINESS=time_macros,include_file_mtime,include_file_ctime,pch_defines,system_headers,locale"
             )
+            # CCACHE_LOGFILE is only set for debug builds: it makes ccache
+            # write a per-invocation log (tens of MB for a kernel build).
+            if [ "${{ inputs.debug }}" = "true" ]; then
+              SETTINGS+=("CCACHE_LOGFILE=${CCACHE_LOG}")
+            fi
             
             for setting in "${SETTINGS[@]}"; do
               export "$setting"
               echo "$setting" >> "$GITHUB_ENV"
             done
             
-            if ccache --help 2>&1 | grep -q 'depend_mode'; then
+            # Gate on --print-config, not --help: the custom ccache binary
+            # (master.8afa91b9) does not list depend_mode in --help, so the
+            # old check never enabled depend mode. Without it, direct-mode
+            # manifests (which pin source mtimes) miss on every fresh-tree
+            # build and ccache falls back to a preprocessor pass per file.
+            if ccache -p 2>/dev/null | grep -q 'depend_mode'; then
               export CCACHE_DEPEND=true
               echo "CCACHE_DEPEND=true" >> "$GITHUB_ENV"
             fi
@@ -822,7 +829,8 @@ jobs:
             
             cat >> $GITHUB_STEP_SUMMARY << EOF
           
-          **SHA256:** \`${{ steps.build.outputs.image_sha256 }}\`
+          **Image SHA256:** \`${{ steps.build.outputs.image_sha256 }}\`
+          **AnyKernel3 Zip SHA256:** \`${{ steps.build.outputs.zip_sha256 }}\`
           EOF
           fi
 
